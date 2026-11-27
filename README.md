@@ -102,3 +102,7 @@ starts a fresh library, and a different browser or device starts with an empty s
   [Lora](https://fonts.google.com/specimen/Lora) via Google Fonts.
 - 3D: [three.js](https://threejs.org).
 - Designed in Claude Design and built with Claude Code.
+
+## License
+
+[MIT](LICENSE). Use it, change it, build your own library. Just keep the copyright notice.
