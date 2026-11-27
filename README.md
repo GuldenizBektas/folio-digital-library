@@ -21,6 +21,10 @@
 
 ## What it does
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Pulling a book off the shelf, opening its catalogue card and filing it back" width="100%">
+</p>
+
 - **Reserve your shelf.** Tell Folio how many books you want to read this year (1–120).
   The camera flies down to your section and sets out blank, numbered volumes.
 - **Pick a book off the shelf.** Click a volume and it slides out and opens as a
