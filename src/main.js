@@ -2,6 +2,9 @@ import './styles/classical.css';
 import './styles/app.css';
 import { LibraryScene } from './scene.js';
 import { searchBooks, coverColor } from './books.js';
+import { t, label, toKey, getLang, setLang, applyStatic } from './i18n.js';
+
+applyStatic();
 
 const KEY = 'folio-library-v1';
 const SW = ['#6b2a22', '#2f4a3a', '#1f2d44', '#8a6a3a', '#4a3a5a', '#2a2622', '#9b3b2f', '#3c5560'];
@@ -18,6 +21,11 @@ try {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (s) Object.assign(state, { goalN: s.goal || 0, goal: String(s.goal || 20), books: s.books || {}, day: !!s.day });
 } catch (e) { /* fresh start */ }
+// Keep saved values in their stable English form, whatever language they were written in.
+Object.values(state.books).forEach(b => {
+  if (b.status) b.status = toKey(b.status);
+  if (b.tags) b.tags = b.tags.map(toKey);
+});
 const persist = () => {
   try { localStorage.setItem(KEY, JSON.stringify({ goal: state.goalN, books: state.books, day: state.day })); }
   catch (e) { console.warn('Could not save library', e); }
@@ -41,8 +49,9 @@ function renderChrome() {
   $('intro').hidden = shelf;
   $('goalReadout').hidden = !shelf;
   $('goalCount').textContent = `${doneCount()} / ${state.goalN}`;
-  const tt = $('timeToggle'), label = state.day ? 'Switch to evening' : 'Switch to daylight';
-  tt.innerHTML = state.day ? MOON : SUN; tt.title = label; tt.setAttribute('aria-label', label);
+  const tt = $('timeToggle'), tip = state.day ? t('toEvening') : t('toDay');
+  tt.innerHTML = state.day ? MOON : SUN; tt.title = tip; tt.setAttribute('aria-label', tip);
+  document.querySelectorAll('#langSwitch button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === getLang())));
   renderHud();
 }
 function renderHud() {
@@ -50,10 +59,10 @@ function renderHud() {
   $('hud').hidden = !shelf || open;
   if (!shelf) return;
   const done = doneCount(), hb = state.hover != null ? state.books[state.hover] : null;
-  $('hint').textContent = state.wide ? 'Drag to look around. Scroll or select a book to return to your shelf.'
-    : state.hover != null ? (hb ? `${hb.title}${hb.author ? ' — ' + hb.author : ''}` : `Place ${state.hover + 1} · empty`)
-      : (done ? 'Choose a book to add or update its details.' : 'Your shelf is ready. Choose an empty place for your first book.');
-  $('viewLabel').textContent = state.wide ? 'Back to my shelf' : 'Wide view';
+  $('hint').textContent = state.wide ? t('hintWide')
+    : state.hover != null ? (hb ? `${hb.title || t('untitled')}${hb.author ? ' — ' + hb.author : ''}` : t('hintEmpty', state.hover + 1))
+      : (done ? t('hintSome') : t('hintFirst'));
+  $('viewLabel').textContent = state.wide ? t('backToShelf') : t('wideView');
   $('progress').style.width = state.goalN ? Math.round(done / state.goalN * 100) + '%' : '0%';
 }
 
@@ -68,6 +77,12 @@ $('changeGoalBtn').addEventListener('click', () => {
   scene.phase = 'intro'; scene.unfocus(); renderChrome();
 });
 $('timeToggle').addEventListener('click', () => { state.day = !state.day; scene.setDay(state.day); persist(); renderChrome(); });
+$('langSwitch').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-lang]');
+  if (!b || !setLang(b.dataset.lang)) return;
+  if (scene.renderer) scene.relabel();
+  renderChrome();
+});
 
 function submitGoal() {
   const N = Math.max(1, Math.min(120, parseInt(state.goal, 10) || 0));
@@ -104,7 +119,7 @@ function closeModal({ keep } = {}) {
 }
 function saveBook() {
   const i = state.modal, f = { ...state.form };
-  if (!f.title.trim()) f.title = 'Untitled';
+  f.title = f.title.trim();
   state.books = { ...state.books, [i]: f }; persist();
   scene.setBooks(state.books); scene.fillSlot(i, f);
   closeModal({ keep: true });
@@ -121,11 +136,11 @@ function renderModal() {
   const f = state.form, i = state.modal, canRemove = !!state.books[i];
   $('modalRoot').innerHTML = `
   <div class="backdrop" data-act="backdrop">
-    <div class="card-c" role="dialog" aria-modal="true" aria-label="Catalogue card">
+    <div class="card-c" role="dialog" aria-modal="true" aria-label="${t('card')}">
       <div class="card-head">
         <span class="card-no">No. ${String(i + 1).padStart(2, '0')}</span>
-        <span class="card-kind">Catalogue card</span>
-        <button class="btn btn-icon" data-act="close" style="width:28px;height:28px;" aria-label="Close"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        <span class="card-kind">${t('card')}</span>
+        <button class="btn btn-icon" data-act="close" style="width:28px;height:28px;" aria-label="${t('close')}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <div class="card-cover-col">
         <div class="plate cover-plate" id="coverPlate"></div>
@@ -136,53 +151,53 @@ function renderModal() {
       </div>
       <div class="card-fields">
         <div class="f-row">
-          <span class="f-lab">Title</span>
+          <span class="f-lab">${t('fTitle')}</span>
           <div class="title-wrap">
-            <input class="f-in f-title" id="fTitle" value="${esc(f.title)}" placeholder="Search Open Library…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggest">
+            <input class="f-in f-title" id="fTitle" value="${esc(f.title)}" placeholder="${esc(t('titlePh'))}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggest">
             <span class="search-spin" id="spin" hidden></span>
             <div class="suggest" id="suggest" role="listbox" hidden></div>
           </div>
         </div>
         <div class="f-row">
-          <span class="f-lab">Author</span>
+          <span class="f-lab">${t('fAuthor')}</span>
           <input class="f-in f-author" id="fAuthor" value="${esc(f.author)}" placeholder="—">
         </div>
         <div class="f-row dates">
-          <span class="f-lab">Started</span>
+          <span class="f-lab">${t('fStarted')}</span>
           <input class="f-in f-date" type="date" id="fStart" value="${esc(f.start)}">
-          <span class="f-lab">Finished</span>
+          <span class="f-lab">${t('fFinished')}</span>
           <input class="f-in f-date" type="date" id="fEnd" value="${esc(f.end)}">
         </div>
         <div class="f-row pages">
-          <span class="f-lab">Pages</span>
+          <span class="f-lab">${t('fPages')}</span>
           <input class="f-in f-num" type="number" min="0" id="fCurrent" value="${esc(f.current)}" placeholder="0">
-          <span class="f-of">of</span>
+          <span class="f-of">${t('of')}</span>
           <input class="f-in f-num" type="number" min="0" id="fPages" value="${esc(f.pages)}" placeholder="320">
           <span class="f-pct" id="readPct"></span>
         </div>
         <div class="f-row">
-          <span class="f-lab">Status</span>
+          <span class="f-lab">${t('fStatus')}</span>
           <div class="statuses" id="statuses"></div>
         </div>
         <div class="f-row genre">
-          <span class="f-lab">Genre</span>
+          <span class="f-lab">${t('fGenre')}</span>
           <div class="genres" id="genres"></div>
         </div>
         <div class="f-row rating">
-          <span class="f-lab">Rating</span>
+          <span class="f-lab">${t('fRating')}</span>
           <div class="stars" id="stars"></div>
           <span></span>
           <div class="swatches" id="swatches"></div>
         </div>
         <div class="f-row notes">
-          <span class="f-lab">Notes</span>
-          <textarea class="f-notes" id="fNotes" rows="2" placeholder="A line you underlined…">${esc(f.notes)}</textarea>
+          <span class="f-lab">${t('fNotes')}</span>
+          <textarea class="f-notes" id="fNotes" rows="2" placeholder="${esc(t('notesPh'))}">${esc(f.notes)}</textarea>
         </div>
         <div class="card-actions">
-          ${canRemove ? '<button class="btn btn-ghost" data-act="remove" style="color:var(--color-accent-700);">Withdraw</button>' : ''}
+          ${canRemove ? '<button class="btn btn-ghost" data-act="remove" style="color:var(--color-accent-700);">' + t('withdraw') + '</button>' : ''}
           <div class="grow"></div>
-          <button class="btn btn-secondary" data-act="close">Cancel</button>
-          <button class="btn btn-primary" data-act="save">File on shelf</button>
+          <button class="btn btn-secondary" data-act="close">${t('cancel')}</button>
+          <button class="btn btn-primary" data-act="save">${t('save')}</button>
         </div>
       </div>
       <div class="card-hole"></div>
@@ -196,16 +211,16 @@ function renderModal() {
 function renderCardParts() {
   const f = state.form;
   // The drawn cover always sits underneath, so a slow or missing photo never leaves a blank plate.
-  $('coverPlate').innerHTML = `<div class="cover-blank" style="background:${esc(f.color)}"><span class="t">${esc(f.title || 'Title')}</span><span class="a">${esc(f.author || 'Author')}</span></div>`
+  $('coverPlate').innerHTML = `<div class="cover-blank" style="background:${esc(f.color)}"><span class="t">${esc(f.title || t('coverTitle'))}</span><span class="a">${esc(f.author || t('coverAuthor'))}</span></div>`
     + (f.cover ? `<img src="${esc(f.cover)}" alt="" onerror="this.remove()">` : '');
-  $('coverLabel').textContent = f.cover ? 'Change cover' : 'Upload cover';
+  $('coverLabel').textContent = f.cover ? t('changeCover') : t('uploadCover');
   const cur = parseFloat(f.current) || 0, tot = parseFloat(f.pages) || 0;
   $('readPct').textContent = tot > 0 ? Math.min(100, Math.round(cur / tot * 100)) + '%' : '0%';
-  $('statuses').innerHTML = STATUSES.map(l => `<button class="${f.status === l ? 'on' : ''}" data-status="${l}">${l}</button>`).join('');
-  const tags = f.tags || [], allG = [...GENRES, ...tags.filter(t => !GENRES.includes(t))];
-  $('genres').innerHTML = allG.map(g => `<button class="${tags.includes(g) ? 'on' : ''}" data-genre="${esc(g)}">${esc(g)}</button>`).join('');
-  $('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button data-star="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">${STAR((f.rating || 0) >= n)}</button>`).join('');
-  $('swatches').innerHTML = SW.map(c => `<button class="${f.color === c ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="Spine colour ${c}"></button>`).join('');
+  $('statuses').innerHTML = STATUSES.map(l => `<button class="${f.status === l ? 'on' : ''}" data-status="${l}">${label(l)}</button>`).join('');
+  const tags = f.tags || [], allG = [...GENRES, ...tags.filter(g => !GENRES.includes(g))];
+  $('genres').innerHTML = allG.map(g => `<button class="${tags.includes(g) ? 'on' : ''}" data-genre="${esc(g)}">${esc(label(g))}</button>`).join('');
+  $('stars').innerHTML = [1, 2, 3, 4, 5].map(n => `<button data-star="${n}" aria-label="${t('stars', n)}">${STAR((f.rating || 0) >= n)}</button>`).join('');
+  $('swatches').innerHTML = SW.map(c => `<button class="${f.color === c ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="${t('spineColour', c)}"></button>`).join('');
 }
 
 function setField(k, v, { preview = false } = {}) {
@@ -276,7 +291,7 @@ async function runSearch(q) {
     results = await searchBooks(q, { signal: searchCtl.signal });
     active = -1; showSuggest();
   } catch (e) {
-    if (e.name !== 'AbortError') { results = []; showSuggest('Open Library could not be reached. You can still type the details yourself.'); }
+    if (e.name !== 'AbortError') { results = []; showSuggest(t('searchError')); }
   } finally { if ($('spin')) $('spin').hidden = true; }
 }
 function showSuggest(msg) {
@@ -285,10 +300,10 @@ function showSuggest(msg) {
     : results.length ? results.map((r, k) => `
       <button type="button" role="option" data-pick="${k}" class="${k === active ? 'active' : ''}" onmousedown="event.preventDefault()">
         ${r.thumb ? `<img class="thumb" src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="thumb"></span>'}
-        <span style="min-width:0"><div class="s-t">${esc(r.title)}</div><div class="s-a">${esc(r.author || 'Unknown author')}</div></span>
+        <span style="min-width:0"><div class="s-t">${esc(r.title)}</div><div class="s-a">${esc(r.author || t('unknownAuthor'))}</div></span>
         <span class="s-y">${esc(r.year)}</span>
-      </button>`).join('') + '<div class="s-foot">From Open Library</div>'
-      : '<div class="s-empty">No matches. Keep typing, or fill the card in by hand.</div>';
+      </button>`).join('') + `<div class="s-foot">${t('fromOL')}</div>`
+      : `<div class="s-empty">${t('noMatches')}</div>`;
   el.hidden = false; $('fTitle').setAttribute('aria-expanded', 'true');
 }
 function hideSuggest() {
@@ -326,5 +341,6 @@ scene.init({ goalN: state.goalN, books: state.books }).then(() => {
   renderChrome();
 }).catch((err) => {
   console.error(err);
-  $('loading').textContent = 'The library could not open — WebGL may be unavailable in this browser.';
+  $('loading').removeAttribute('data-i18n');
+  $('loading').textContent = t('loadError');
 });

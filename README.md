@@ -37,6 +37,9 @@
 - **Look around.** Switch to wide view, drag to look across the hall, and flip between
   evening lamplight and daylight pouring through the windows.
 
+- **English or Turkish.** Switch the whole interface with the EN / TR buttons in the bottom right.
+  Folio starts in your browser's language and remembers your choice.
+
 <table>
   <tr>
     <td width="50%"><img src="docs/shelf.jpg" alt="Your shelf with one book filed and eleven reserved places"></td>
@@ -80,6 +83,7 @@ Vercel recognises it as a Vite project with no extra settings.
 | `src/scene.js` | The three.js hall: shelves, wood and marble textures, lamps, light shafts, dust, camera moves and book animations |
 | `src/main.js` | Everything on top of the scene: the goal intro, the HUD, the catalogue card and the search box |
 | `src/books.js` | Open Library search, turning raw results into title, author, pages, cover and a genre guess |
+| `src/i18n.js` | Interface text in English and Turkish, and the language switch behind the EN / TR buttons |
 | `src/styles/classical.css` | The *Classical* design system (Cormorant Garamond + Lora) |
 | `src/styles/app.css` | Page layout, panels and the catalogue card |
 

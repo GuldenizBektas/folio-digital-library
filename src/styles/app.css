@@ -129,3 +129,12 @@ input[type=number]::-webkit-inner-spin-button { opacity: .35; }
   .cover-plate { width: 110px; }
   .hud-row { flex-wrap: wrap; }
 }
+
+/* language switch, bottom right */
+.lang-switch { position: absolute; right: 28px; bottom: 28px; display: flex; padding: 3px; gap: 2px; background: rgba(24,21,18,.74); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(243,242,242,.14); border-radius: var(--radius-md); }
+.lang-switch button { padding: 4px 9px; background: transparent; border: 0; border-radius: calc(var(--radius-md) - 2px); color: rgba(243,242,242,.6); font-family: var(--font-body); font-size: 11px; letter-spacing: .12em; cursor: pointer; }
+.lang-switch button:hover { color: #f3f2f2; }
+.lang-switch button[aria-pressed="true"] { background: rgba(225,173,102,.16); color: #e1ad66; }
+.lang-switch button:focus-visible { outline: 2px solid #e1ad66; outline-offset: 1px; }
+/* On narrow screens the shelf panel spans the bottom, so the switch moves under the top bar. */
+@media (max-width: 760px) { .lang-switch { bottom: auto; top: 76px; right: 24px; } }

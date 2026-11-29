@@ -2,6 +2,7 @@
 // with extra depth: intro fly-in, window light shafts, floating dust, drag-to-look in
 // the wide view, and a book that slides off the shelf when you pick it.
 import * as T from 'three';
+import { t } from './i18n.js';
 
 const SLOT_PICK_OUT = 0.16;
 const SLOT_PICK_TURN = -0.55;
@@ -525,13 +526,8 @@ export class LibraryScene {
         idx++;
       }
       if (first) {
-        first = false;
-        const [c, g] = this.cv(256, 64);
-        const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#d8b878'); gr.addColorStop(1, '#9a7840');
-        g.fillStyle = gr; g.fillRect(0, 0, 256, 64); g.strokeStyle = 'rgba(60,40,15,.6)'; g.lineWidth = 3; g.strokeRect(5, 5, 246, 54);
-        g.fillStyle = '#3a2810'; g.font = '600 34px "Cormorant Garamond"'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(`${N} ${N === 1 ? 'book' : 'books'}`, 128, 34);
-        this.plate = this.box(.15, .026, .004, new T.MeshStandardMaterial({ map: this.tex(c), metalness: .7, roughness: .35 }), start + .085, row.y - .02, this.D + .004);
+        first = false; this.plateN = N;
+        this.plate = this.box(.15, .026, .004, new T.MeshStandardMaterial({ map: this.plateTex(N), metalness: .7, roughness: .35 }), start + .085, row.y - .02, this.D + .004);
       }
       this.fillDecor(row, start + n * .04 + .008, this.meshSink(row));
       this.reserved.push(row); rem -= n;
@@ -539,6 +535,21 @@ export class LibraryScene {
     let a = 1e9, bx = -1e9, c = 1e9, d = -1e9;
     this.slots.forEach(m => { a = Math.min(a, m.position.x); bx = Math.max(bx, m.position.x); c = Math.min(c, m.position.y - m.scale.y / 2); d = Math.max(d, m.position.y + m.scale.y / 2); });
     this.zone = { cx: (a + bx) / 2, cy: (c + d) / 2, w: bx - a + .1, h: d - c + .06 };
+  }
+
+  // The brass plate under your shelf ("12 books").
+  plateTex(N) {
+    const [c, g] = this.cv(256, 64);
+    const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#d8b878'); gr.addColorStop(1, '#9a7840');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 64); g.strokeStyle = 'rgba(60,40,15,.6)'; g.lineWidth = 3; g.strokeRect(5, 5, 246, 54);
+    g.fillStyle = '#3a2810'; g.font = '600 34px "Cormorant Garamond"'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(t('plate', N), 128, 34);
+    return this.tex(c);
+  }
+  // Repaints the text drawn on the shelf after the interface language changes.
+  relabel() {
+    if (this.plate) { const mt = this.plate.material; if (mt.map) mt.map.dispose(); mt.map = this.plateTex(this.plateN); mt.needsUpdate = true; }
+    this.slots.forEach((m, i) => { const b = this.books[i]; if (b && m.userData.filled && !b.title) this.applyBook(m, b); });
   }
 
   coverCanvas(f, i) {
@@ -558,7 +569,7 @@ export class LibraryScene {
       g.fillStyle = f.color || '#6b2a22'; g.fillRect(0, 0, 400, 540); this.noise(g, 400, 540, 9000, .08, true);
       g.strokeStyle = 'rgba(225,173,102,.6)'; g.lineWidth = 2; g.strokeRect(40, 22, 338, 496);
       g.fillStyle = '#ecd3a0'; g.font = '600 46px "Cormorant Garamond"'; g.textBaseline = 'top';
-      const words = (f.title || 'Untitled').split(' '); let line = '', y = 74;
+      const words = (f.title || t('untitled')).split(' '); let line = '', y = 74;
       words.forEach(wd => { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > 290 && line) { g.fillText(line, 66, y); y += 50; line = wd; } else line = t; });
       if (line) g.fillText(line, 66, y);
       g.font = 'italic 400 24px "Lora"'; g.fillStyle = 'rgba(236,211,160,.85)'; g.fillText(f.author || '', 66, 466);
@@ -575,7 +586,7 @@ export class LibraryScene {
   applyBook(m, b) {
     const col = b.color || '#6b2a22', sp = m.material[4];
     if (sp.map) sp.map.dispose();
-    sp.map = this.spine({ color: col, title: b.title || 'Untitled', author: b.author, w: 64, h: 448 });
+    sp.map = this.spine({ color: col, title: b.title || t('untitled'), author: b.author, w: 64, h: 448 });
     sp.emissiveIntensity = 0; sp.needsUpdate = true;
     m.material[1].color.set(col); this.setCover(m, b);
     m.userData.filled = true;
